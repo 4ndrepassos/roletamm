@@ -1,0 +1,285 @@
+<!--
+  Roleta Roxo & Verde — pronta pra colar no post do Circle
+  ✔️ Visual bonitinho em tons de roxo e verde
+  ✔️ Funciona só com HTML + CSS + JS (nada externo)
+  ✔️ Clique em "Girar" e veja o resultado destacado
+  
+  Dica: se quiser mudar as opções depois, edite o array OPTIONS no <script>.
+-->
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Roleta Roxo & Verde</title>
+<style>
+  :root{
+    --bg:#0b0b12;
+    --ink:#e8e8ff;
+    --purple-1:#7c3aed; /* roxo vivo */
+    --purple-2:#a78bfa; /* lavanda */
+    --green-1:#10b981;  /* verde jade */
+    --green-2:#34d399;  /* verde menta */
+    --glow: 0 10px 40px rgba(124,58,237,.35), 0 6px 18px rgba(16,185,129,.25);
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{
+    margin:0; display:grid; place-items:center; min-height:100vh; background:radial-gradient(1200px 800px at 50% -10%, #1a1a2e 0%, #0b0b12 55%);
+    color:var(--ink); font-family: system-ui, -apple-system, Segoe UI, Roboto, Ubuntu, Cantarell, Noto Sans, sans-serif;
+  }
+  .app{
+    width:min(820px, 98vw); padding:20px; text-align:center;
+  }
+  h1{font-size: clamp(20px, 2.6vw, 28px); margin:0 0 10px; font-weight:800; letter-spacing:.3px}
+  .sub{opacity:.8; font-size:14px; margin-bottom:18px}
+
+  .wheel-wrap{
+    position:relative; width:min(540px, 92vw); aspect-ratio:1/1; margin:0 auto 18px; display:grid; place-items:center;
+  }
+  .wheel-shadow{position:absolute; inset:0; filter:blur(20px); opacity:.55; border-radius:50%; background: conic-gradient(from 0deg, rgba(124,58,237,.6), rgba(16,185,129,.6), rgba(124,58,237,.6));}
+  .wheel-ring{
+    position:absolute; inset:0; border-radius:50%; padding:10px; background:
+      radial-gradient(circle at 50% 50%, rgba(255,255,255,.04), transparent 65%),
+      linear-gradient(135deg, rgba(124,58,237,.45), rgba(16,185,129,.45));
+    -webkit-mask: 
+      radial-gradient(circle at 50% 50%, transparent 65%, #000 66%)
+      , linear-gradient(#000,#000);
+           mask: 
+      radial-gradient(circle at 50% 50%, transparent 65%, #000 66%)
+      , linear-gradient(#000,#000);
+  }
+  .pointer{
+    position:absolute; top:-8px; left:50%; transform:translateX(-50%);
+    width:0; height:0; border-left:16px solid transparent; border-right:16px solid transparent; border-bottom:24px solid #ecfeff;
+    filter: drop-shadow(0 3px 10px rgba(255,255,255,.35));
+  }
+  .pointer::after{
+    content:""; position:absolute; top:23px; left:-8px; width:16px; height:16px; border-radius:50%; background:linear-gradient(135deg, var(--purple-2), var(--green-2)); box-shadow:0 3px 10px rgba(0,0,0,.35);
+  }
+
+  canvas{ width:100%; height:100%; display:block; border-radius:50%; box-shadow: var(--glow); }
+
+  .controls{ display:flex; gap:10px; justify-content:center; align-items:center; flex-wrap:wrap; }
+  .btn{
+    border:0; cursor:pointer; font-weight:800; letter-spacing:.3px; font-size:16px;
+    padding:12px 18px; border-radius:999px; color:#0b0b12; background:linear-gradient(135deg, var(--purple-2), var(--green-2));
+    box-shadow: 0 10px 30px rgba(124,58,237,.3), 0 8px 26px rgba(16,185,129,.25); transition: transform .08s ease, filter .08s ease;
+  }
+  .btn:active{ transform: translateY(1px) scale(.99); filter:saturate(1.1) }
+  .btn[disabled]{ opacity:.6; cursor:not-allowed }
+
+  .result{
+    margin-top:14px; font-size: clamp(16px, 2.2vw, 18px); opacity:.95; line-height:1.35; 
+    background: linear-gradient(135deg, rgba(124,58,237,.12), rgba(16,185,129,.12));
+    border:1px solid rgba(168, 85, 247, .35);
+    padding:12px 14px; border-radius:14px; display:inline-flex; align-items:center; gap:10px;
+  }
+  .pill{font-size:12px; font-weight:900; letter-spacing:.4px; text-transform:uppercase; color:#0b0b12; background:#cffafe; padding:6px 10px; border-radius:999px}
+
+  /* animações sutis */
+  @keyframes pulseGlow{0%,100%{box-shadow:var(--glow)}50%{box-shadow:0 10px 60px rgba(124,58,237,.55), 0 10px 50px rgba(16,185,129,.45)}}
+  .wheel-wrap:has(.spinning) canvas{ animation:pulseGlow 2.2s ease-in-out infinite }
+</style>
+</head>
+<body>
+  <div class="app">
+    <h1>Roleta da Sorte 💜💚</h1>
+    <div class="sub">Clique em <strong>Girar</strong> e veja o que assistir.</div>
+
+    <div class="wheel-wrap">
+      <div class="wheel-shadow" aria-hidden="true"></div>
+      <div class="wheel-ring" aria-hidden="true"></div>
+      <div class="pointer" aria-hidden="true"></div>
+      <div id="rotator" style="position:absolute; inset:0; display:grid; place-items:center; transition: transform 6s cubic-bezier(.12,.7,.15,1);"><canvas id="wheel" width="900" height="900" aria-label="Roleta"></canvas></div>
+    </div>
+
+    <div class="controls">
+      <button id="spinBtn" class="btn">🎡 Girar</button>
+      <button id="shuffleBtn" class="btn" title="Embaralha a ordem só pelo drama">🔀 Embaralhar</button>
+    </div>
+
+    <div id="result" class="result" role="status" aria-live="polite" style="display:none">
+      <span class="pill">Resultado</span>
+      <span id="resultText"></span>
+    </div>
+  </div>
+
+<script>
+(function(){
+  // --- Edite aqui para mudar as opções ---
+  const OPTIONS = [
+    "decisão",
+    "a ordem",
+    "autoconceito",
+    "desenvolva etapa por etapa",
+    "gerencie seus interesses",
+    "entenda a atraão de pessoas",
+    "o jogo de dar e receber",
+    "atração de pessoa especifica 1",
+    "o dinheiro é resultado",
+    "crenas e prosperidade",
+    "conexões prósperas",
+    "o mundo não é como te ensinaram",
+    "a consciência",
+    "o poder da visuallização",
+    "recomece",
+    "assista quando estiver triste",
+    "assista quando estiver sem fé"
+  ];
+
+  const PURPLES = [getVar('--purple-1'), getVar('--purple-2')];
+  const GREENS  = [getVar('--green-1'),  getVar('--green-2')];
+
+  const canvas   = document.getElementById('wheel');
+  const ctx      = canvas.getContext('2d');
+  const rotator  = document.getElementById('rotator');
+  const spinBtn  = document.getElementById('spinBtn');
+  const shuffleBtn = document.getElementById('shuffleBtn');
+  const result   = document.getElementById('result');
+  const resultText = document.getElementById('resultText');
+
+  const size   = canvas.width; // 900
+  const cx     = size/2, cy = size/2;
+  const radius = size*0.47; // margem
+
+  let currentRotation = 0; // em graus
+  let busy = false;
+
+  drawWheel(OPTIONS);
+
+  spinBtn.addEventListener('click', ()=>{
+    if(busy) return; busy = true; spinBtn.setAttribute('disabled', '');
+
+    const n = OPTIONS.length;
+    const seg = 360/n;
+    const chosen = Math.floor(Math.random()*n);
+    const mid = chosen*seg + seg/2; // graus, 0 = leste
+    const baseSpins = 5 + Math.floor(Math.random()*3); // 5–7 voltas
+    const targetRotation = baseSpins*360 + (90 - mid); // 90° = topo
+
+    currentRotation = targetRotation;
+    rotator.classList.add('spinning');
+    requestAnimationFrame(()=>{
+      rotator.style.transform = `rotate(${targetRotation}deg)`;
+    });
+
+    const onEnd = ()=>{
+      rotator.removeEventListener('transitionend', onEnd);
+      rotator.classList.remove('spinning');
+      busy = false; spinBtn.removeAttribute('disabled');
+      const label = OPTIONS[chosen];
+      showResult(label);
+    };
+    rotator.addEventListener('transitionend', onEnd);
+  });
+
+  shuffleBtn.addEventListener('click', ()=>{
+    if(busy) return; // não embaralha durante rotação
+    OPTIONS.sort(()=>Math.random()-0.5);
+    drawWheel(OPTIONS);
+    result.style.display = 'none';
+  });
+
+  // Desenha a roleta em canvas, alternando roxo/verde
+  function drawWheel(labels){
+    const n = labels.length;
+    const slice = (Math.PI * 2) / n; // radianos
+
+    ctx.clearRect(0,0,size,size);
+
+    for(let i=0;i<n;i++){
+      const start = i*slice - Math.PI/2; // começa no topo visualmente
+      const end   = start + slice;
+      const isEven = i%2===0;
+      const palette = isEven ? PURPLES : GREENS;
+      const color = palette[(i>>1)%palette.length];
+
+      // fatia
+      ctx.beginPath();
+      ctx.moveTo(cx,cy);
+      ctx.arc(cx,cy,radius,start,end,false);
+      ctx.closePath();
+      ctx.fillStyle = color;
+      ctx.fill();
+
+      // divisórias finas
+      ctx.save();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = 'rgba(255,255,255,.18)';
+      ctx.beginPath();
+      ctx.moveTo(cx,cy);
+      ctx.arc(cx,cy,radius,start,end,false);
+      ctx.stroke();
+      ctx.restore();
+
+      // texto (quebra se for grande)
+      const mid = start + slice/2;
+      ctx.save();
+      ctx.translate(cx,cy);
+      ctx.rotate(mid);
+      const maxW = radius*0.6; // largura máxima do texto
+      const lines = wrapText(ctx, labels[i], maxW, 16, 'bold 22px system-ui, -apple-system, Segoe UI, Roboto, sans-serif');
+      ctx.fillStyle = '#0b0b12';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      // desenha tangente ao arco (90º)
+      ctx.rotate(Math.PI/2);
+      const y0 = -((lines.length-1)*18)/2;
+      for(let li=0; li<lines.length; li++){
+        ctx.font = li===0 ? '900 20px system-ui, -apple-system, Segoe UI, Roboto, sans-serif' : '600 16px system-ui, -apple-system, Segoe UI, Roboto, sans-serif';
+        ctx.fillText(lines[li], radius*0.62, y0 + li*18);
+      }
+      ctx.restore();
+    }
+
+    // círculo central
+    ctx.beginPath();
+    ctx.arc(cx,cy, radius*0.18, 0, Math.PI*2);
+    const grd = ctx.createLinearGradient(cx-radius*0.2, cy-radius*0.2, cx+radius*0.2, cy+radius*0.2);
+    grd.addColorStop(0, getVar('--purple-2'));
+    grd.addColorStop(1, getVar('--green-2'));
+    ctx.fillStyle = grd;
+    ctx.fill();
+
+    // contorno externo
+    ctx.lineWidth = 8;
+    ctx.strokeStyle = 'rgba(236, 253, 245, .65)';
+    ctx.beginPath();
+    ctx.arc(cx,cy, radius, 0, Math.PI*2);
+    ctx.stroke();
+  }
+
+  function wrapText(ctx, text, maxWidth, lineHeight, font){
+    ctx.save();
+    ctx.font = font || 'bold 20px sans-serif';
+    const words = text.split(/\s+/);
+    const lines = [];
+    let line = '';
+    for(let i=0;i<words.length;i++){
+      const test = line ? line + ' ' + words[i] : words[i];
+      const w = ctx.measureText(test).width;
+      if(w > maxWidth && line){
+        lines.push(line);
+        line = words[i];
+      } else {
+        line = test;
+      }
+    }
+    if(line) lines.push(line);
+    ctx.restore();
+    return lines.slice(0,4); // limite preventivo
+  }
+
+  function showResult(text){
+    resultText.textContent = text;
+    result.style.display = 'inline-flex';
+  }
+
+  function getVar(name){
+    return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+  }
+})();
+</script>
+</body>
+</html>
